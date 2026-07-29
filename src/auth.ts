@@ -23,12 +23,10 @@ function getVerifier() {
 }
 
 export interface AuthenticatedRequest extends Request {
-  user?: {
-    sub: string;
-  };
+  user?: User;
 }
 
-export async function requireAuth(
+export function requireAuth(
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction,
@@ -42,8 +40,8 @@ export async function requireAuth(
 
   const authHeader = req.headers.authorization;
 
-  if (!authHeader?.startsWith('Bearer ')) {
-    res.status(401).json({ error: 'Missing access token' });
+  if (!token) {
+    res.status(401).json({ error: 'Missing authentication token' });
     return;
   }
 
@@ -56,7 +54,7 @@ export async function requireAuth(
     };
 
     next();
-  } catch {
-    res.status(401).json({ error: 'Invalid or expired access token' });
+  } catch (err) {
+    res.status(401).json({ error: 'Invalid or expired token' });
   }
 }

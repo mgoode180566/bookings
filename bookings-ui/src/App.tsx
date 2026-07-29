@@ -1,11 +1,16 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { CssBaseline, ThemeProvider, createTheme, responsiveFontSizes, Container, Typography, Box, CircularProgress, Alert, Button } from '@mui/material';
+import { CssBaseline, ThemeProvider, createTheme, responsiveFontSizes, Container, Typography, Box, CircularProgress, Alert, Button, Avatar } from '@mui/material';
 import EventList from './components/EventList';
 import CreateEventDialog from './components/CreateEventDialog';
-import { addAttendeeToGroup, removeAttendeeFromGroup, createEvent } from './api/api';
+import { fetchEvents, addAttendeeToGroup, removeAttendeeFromGroup, createEvent } from './api/api';
 import type { TrackdayEvent, SkillLevel } from './types';
-import { useAuth } from 'react-oidc-context';
+import {
+  fetchCurrentUser,
+  loginWithFacebook,
+  logout,
+  type AuthUser,
+} from './api/api';
 
 const rawTheme = createTheme({
   palette: {
@@ -141,69 +146,71 @@ const rawTheme = createTheme({
 const theme = responsiveFontSizes(rawTheme, { factor: 2 });
 
 const App: React.FC = () => {
-  const auth = useAuth();
   const [events, setEvents] = useState<TrackdayEvent[]>([]);
   const [latestFirst, setLatestFirst] = useState(true);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  const [loading] = useState(true);
-  const [error] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
 
   useEffect(() => {
-    const completePendingAdd = async () => {
-      console.log('Auth state changed:', { isLoading: auth.isLoading, isAuthenticated: auth.isAuthenticated, user: auth.user });
-      console.log('redirect_uri', import.meta.env.VITE_COGNITO_REDIRECT_URI);
-      if (auth.isLoading || !auth.isAuthenticated || !auth.user?.access_token) {
-        return;
+    const loadInitialData = async () => {
+      let currentUser: AuthUser | null = null;
+
+      try {
+        // Check if user is logged in
+        currentUser = await fetchCurrentUser().catch(() => null);
+        setUser(currentUser);
+      } finally {
+        // Keep auth controls responsive even if event loading is slow.
+        setIsCheckingAuth(false);
       }
 
-      const pending = sessionStorage.getItem('pendingAddAttendee');
-      if (!pending) return;
+      try {
+        // Load events
+        const events = await fetchEvents();
+        setEvents(events);
 
-      sessionStorage.removeItem('pendingAddAttendee');
-
-      const { eventId, skillLevel } = JSON.parse(pending) as {
-        eventId: number;
-        skillLevel: SkillLevel;
-      };
-
-      const updated = await addAttendeeToGroup(
-        eventId,
-        skillLevel,
-        auth.user.access_token,
-      );
-
-      setEvents(updated);
+        // Handle pending attendee add
+        const pending = sessionStorage.getItem('pendingAddAttendee');
+        if (pending && currentUser) {
+          sessionStorage.removeItem('pendingAddAttendee');
+          const { eventId, skillLevel } = JSON.parse(pending) as {
+            eventId: number;
+            skillLevel: SkillLevel;
+          };
+          const updated = await addAttendeeToGroup(eventId, skillLevel, '');
+          setEvents(updated);
+        }
+      } catch (err) {
+        console.error('Failed to load initial data:', err);
+        const message =
+          err instanceof Error ? err.message : 'Failed to load data';
+        setError(message);
+      } finally {
+        setLoading(false);
+      }
     };
 
-    void completePendingAdd();
-  }, [auth.isLoading, auth.isAuthenticated, auth.user?.access_token]);
+    void loadInitialData();
+  }, []);
 
   const handleAddAttendee = async (
     eventId: number,
     skillLevel: SkillLevel,
   ) => {
     try {
-      if (!auth.isAuthenticated) {
+      if (!user) {
         sessionStorage.setItem(
           'pendingAddAttendee',
           JSON.stringify({ eventId, skillLevel }),
         );
-
-        await auth.signinRedirect({
-          extraQueryParams: {
-            identity_provider: 'Facebook',
-          },
-        });
+        loginWithFacebook();
         return;
       }
 
-      const accessToken = auth.user?.access_token;
-
-      if (!accessToken) {
-        throw new Error('No access token found');
-      }
-
-      const updated = await addAttendeeToGroup(eventId, skillLevel, accessToken);
+      const updated = await addAttendeeToGroup(eventId, skillLevel, '');
       setEvents(updated);
     } catch (err) {
       console.error('Failed to add attendee:', err);
@@ -237,17 +244,21 @@ const App: React.FC = () => {
     }
   };
 
+  const visibleEvents = useMemo(() => {
+    return events.filter((event) => event.isVisible !== false);
+  }, [events]);
+
   const totalParticipants = new Set(
-    events.flatMap(e => e.groups.flatMap(g => g.attendees.map(a => a.name)))
+    visibleEvents.flatMap((e) => e.groups.flatMap((g) => g.attendees.map((a) => a.name))),
   ).size;
 
   const sortedEvents = useMemo(() => {
-    return [...events].sort((a, b) => {
+    return [...visibleEvents].sort((a, b) => {
       const aTime = new Date(a.date).getTime();
       const bTime = new Date(b.date).getTime();
       return latestFirst ? bTime - aTime : aTime - bTime;
     });
-  }, [events, latestFirst]);
+  }, [visibleEvents, latestFirst]);
 
   return (
     <ThemeProvider theme={theme}>
@@ -273,49 +284,79 @@ const App: React.FC = () => {
                 }}
               >
                 Trackday Calendar
+                {/* {user ? (
+                  <Button onClick={async () => {
+                    await logout();
+                    setUser(null);
+                  }}>
+                    Logout {user.name}
+                  </Button>
+                ) : (
+                  <Button onClick={loginWithFacebook}>
+                    Login with Facebook
+                  </Button>
+                )} */}
               </Typography>
-              <Box sx={{ display: 'flex', gap: 1 }}>
-                <Button
-                  variant="contained"
-                  onClick={() => setCreateDialogOpen(true)}
-                  sx={{
-                    minWidth: 38,
-                    width: 38,
-                    height: 38,
-                    px: 0,
-                    borderRadius: '10px',
-                    fontSize: '1.25rem',
-                    lineHeight: 1,
-                    background: 'linear-gradient(135deg, #14b8a6, #22d3ee)',
-                    color: '#022c22',
-                    fontWeight: 800,
-                    '&:hover': {
-                      background: 'linear-gradient(135deg, #0d9488, #06b6d4)',
-                    },
-                  }}
-                >
-                  +
-                </Button>
-
-                {!auth.isLoading &&
-                  (auth.isAuthenticated ? (
-                    <Button variant="outlined" onClick={() => auth.signoutRedirect()}>
-                      Sign out
-                    </Button>
+              <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  {user?.picture ? (
+                    <Avatar
+                      src={user.picture}
+                      alt={user.name}
+                      sx={{ width: 30, height: 30, border: '1px solid rgba(129,140,248,0.45)' }}
+                    />
                   ) : (
-                    <Button
-                      variant="outlined"
-                      onClick={() =>
-                        auth.signinRedirect({
-                          extraQueryParams: {
-                            identity_provider: 'Facebook',
-                          },
-                        })
-                      }
-                    >
-                      Sign in
-                    </Button>
-                  ))}
+                    <Avatar sx={{ width: 30, height: 30, bgcolor: 'rgba(129,140,248,0.22)' }}>
+                      {(user?.name || 'M').charAt(0).toUpperCase()}
+                    </Avatar>
+                  )}
+                  <Typography
+                    variant="body2"
+                    sx={{ color: 'rgba(255,255,255,0.72)', fontWeight: 600, whiteSpace: 'nowrap' }}
+                  >
+                    {user ? `Signed in as ${user.name}` : 'Signed in as guest'}
+                  </Typography>
+                </Box>
+                {user && (
+                  <Button
+                    variant="contained"
+                    onClick={() => setCreateDialogOpen(true)}
+                    sx={{
+                      minWidth: 38,
+                      width: 38,
+                      height: 38,
+                      px: 0,
+                      borderRadius: '10px',
+                      fontSize: '1.25rem',
+                      lineHeight: 1,
+                      background: 'linear-gradient(135deg, #14b8a6, #22d3ee)',
+                      color: '#022c22',
+                      fontWeight: 800,
+                      '&:hover': {
+                        background: 'linear-gradient(135deg, #0d9488, #06b6d4)',
+                      },
+                    }}
+                  >
+                    +
+                  </Button>
+                )}
+
+                {user ? (
+                  <Button variant="outlined" onClick={async () => {
+                    await logout();
+                    setUser(null);
+                  }}>
+                    Sign out
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outlined"
+                    onClick={loginWithFacebook}
+                    disabled={isCheckingAuth}
+                  >
+                    {isCheckingAuth ? 'Checking...' : 'Sign in'}
+                  </Button>
+                )}
               </Box>
             </Box>
             <Typography
@@ -337,7 +378,7 @@ const App: React.FC = () => {
               variant="body2"
               sx={{ color: 'rgba(255,255,255,0.3)', mb: 4, fontWeight: 500 }}
             >
-              {events.length} events · {totalParticipants} participants
+              {visibleEvents.length} events · {totalParticipants} participants
             </Typography>
             <Box sx={{ mb: 3 }}>
               <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
@@ -382,6 +423,8 @@ const App: React.FC = () => {
                 events={sortedEvents}
                 onAddAttendee={handleAddAttendee}
                 onRemoveAttendee={handleRemoveAttendee}
+                canAddAttendee={Boolean(user)}
+                currentUserId={user?.id}
               />
             )}
             <CreateEventDialog

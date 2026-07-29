@@ -10,6 +10,7 @@ export type SkillLevel = 'Novice' | 'Intermediate' | 'Advanced' | 'CB500';
 export interface Attendee {
   userId: string;
   name: string;
+  picture?: string;
 }
 
 export interface Group {
@@ -25,6 +26,7 @@ export interface TrackdayEvent {
   organiser?: string;
   date: string; // ISO date string
   timeOfDay: TimeOfDay;
+  isVisible?: boolean;
   groups: Group[];
 }
 

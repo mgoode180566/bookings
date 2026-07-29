@@ -42,9 +42,17 @@ interface EventItemProps {
   event: TrackdayEvent;
   onAddAttendee: (eventId: number, skillLevel: SkillLevel) => void;
   onRemoveAttendee: (eventId: number, skillLevel: SkillLevel) => void;
+  canAddAttendee: boolean;
+  currentUserId?: string;
 }
 
-const EventItem: React.FC<EventItemProps> = ({ event, onAddAttendee, onRemoveAttendee }) => {
+const EventItem: React.FC<EventItemProps> = ({
+  event,
+  onAddAttendee,
+  onRemoveAttendee,
+  canAddAttendee,
+  currentUserId,
+}) => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const headingText = event.organiser ? `${event.organiser}: ${event.venue}` : event.title;
   const formattedDate = new Date(event.date).toLocaleDateString('en-GB', {
@@ -56,6 +64,13 @@ const EventItem: React.FC<EventItemProps> = ({ event, onAddAttendee, onRemoveAtt
 
   const totalAttendees = event.groups.reduce((sum, g) => sum + g.attendees.length, 0);
   const isDay = event.timeOfDay === 'Day';
+  const isAlreadyAttending = Boolean(
+    currentUserId &&
+      event.groups.some((group) =>
+        group.attendees.some((attendee) => attendee.userId === currentUserId),
+      ),
+  );
+  const canAddForEvent = canAddAttendee && !isAlreadyAttending;
 
   return (
     <Accordion
@@ -174,9 +189,9 @@ const EventItem: React.FC<EventItemProps> = ({ event, onAddAttendee, onRemoveAtt
                 <List dense disablePadding sx={{ pl: 0.5 }}>
                   {[...group.attendees]
                     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
-                    .map((attendee) => (
+                    .map((attendee, index) => (
                     <ListItem
-                      key={attendee.userId}
+                      key={attendee.userId ?? `${attendee.name}-${index}`}
                       disableGutters
                       sx={{
                         py: 0.5,
@@ -187,6 +202,7 @@ const EventItem: React.FC<EventItemProps> = ({ event, onAddAttendee, onRemoveAtt
                       }}
                     >
                       <Avatar
+                        src={attendee.picture}
                         sx={{
                           width: 28,
                           height: 28,
@@ -210,23 +226,25 @@ const EventItem: React.FC<EventItemProps> = ({ event, onAddAttendee, onRemoveAtt
                           </Typography>
                         }
                       />
-                      <IconButton
-                        size="small"
-                        onClick={() => onRemoveAttendee(event.id, group.skillLevel)}
-                        sx={{
-                          ml: 'auto',
-                          color: 'rgba(255,255,255,0.2)',
-                          width: 26,
-                          height: 26,
-                          flexShrink: 0,
-                          '&:hover': {
-                            color: '#f87171',
-                            background: 'rgba(248,113,113,0.12)',
-                          },
-                        }}
-                      >
-                        <CloseIcon sx={{ fontSize: 13 }} />
-                      </IconButton>
+                      {currentUserId && attendee.userId === currentUserId && (
+                        <IconButton
+                          size="small"
+                          onClick={() => onRemoveAttendee(event.id, group.skillLevel)}
+                          sx={{
+                            ml: 'auto',
+                            color: 'rgba(255,255,255,0.2)',
+                            width: 26,
+                            height: 26,
+                            flexShrink: 0,
+                            '&:hover': {
+                              color: '#f87171',
+                              background: 'rgba(248,113,113,0.12)',
+                            },
+                          }}
+                        >
+                          <CloseIcon sx={{ fontSize: 13 }} />
+                        </IconButton>
+                      )}
                     </ListItem>
                   ))}
                 </List>
@@ -246,7 +264,11 @@ const EventItem: React.FC<EventItemProps> = ({ event, onAddAttendee, onRemoveAtt
             variant="contained"
             size="small"
             startIcon={<PersonAddIcon sx={{ fontSize: '15px !important' }} />}
-            onClick={() => setDialogOpen(true)}
+            onClick={() => {
+              if (!canAddForEvent) return;
+              setDialogOpen(true);
+            }}
+            disabled={!canAddForEvent}
             sx={{
               background: 'linear-gradient(135deg, #6366f1, #818cf8)',
               color: '#fff',
@@ -260,10 +282,25 @@ const EventItem: React.FC<EventItemProps> = ({ event, onAddAttendee, onRemoveAtt
                 background: 'linear-gradient(135deg, #4f46e5, #6366f1)',
                 boxShadow: '0 4px 20px rgba(99,102,241,0.45)',
               },
+              '&.Mui-disabled': {
+                background: 'rgba(255,255,255,0.08)',
+                color: 'rgba(255,255,255,0.3)',
+                boxShadow: 'none',
+              },
             }}
           >
             Add Participant
           </Button>
+          {!canAddForEvent && (
+            <Typography
+              variant="caption"
+              sx={{ display: 'block', mt: 1, color: 'rgba(255,255,255,0.35)' }}
+            >
+              {isAlreadyAttending
+                ? 'You are already attending this event'
+                : 'Sign in to add yourself to this event'}
+            </Typography>
+          )}
         </Box>
       </AccordionDetails>
       <AddAttendeeDialog
@@ -280,9 +317,17 @@ interface EventListProps {
   events: TrackdayEvent[];
   onAddAttendee: (eventId: number, skillLevel: SkillLevel) => void;
   onRemoveAttendee: (eventId: number, skillLevel: SkillLevel) => void;
+  canAddAttendee: boolean;
+  currentUserId?: string;
 }
 
-const EventList: React.FC<EventListProps> = ({ events, onAddAttendee, onRemoveAttendee }) => {
+const EventList: React.FC<EventListProps> = ({
+  events,
+  onAddAttendee,
+  onRemoveAttendee,
+  canAddAttendee,
+  currentUserId,
+}) => {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       {events.map((event) => (
@@ -291,6 +336,8 @@ const EventList: React.FC<EventListProps> = ({ events, onAddAttendee, onRemoveAt
           event={event}
           onAddAttendee={onAddAttendee}
           onRemoveAttendee={onRemoveAttendee}
+          canAddAttendee={canAddAttendee}
+          currentUserId={currentUserId}
         />
       ))}
     </Box>
