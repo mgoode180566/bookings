@@ -1,0 +1,125 @@
+[
+  {
+    "id": 1,
+    "title": "Other Three Sisters",
+    "venue": "Three Sisters",
+    "organiser": "Other",
+    "date": "2026-01-01",
+    "timeOfDay": "Day",
+    "groups": [
+      {
+        "id": 1,
+        "skillLevel": "Novice",
+        "attendees": []
+      },
+      {
+        "id": 2,
+        "skillLevel": "CB500",
+        "attendees": []
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "title": "No Limits Darley Moor",
+    "venue": "Darley Moor",
+    "organiser": "No Limits",
+    "date": "2026-01-01",
+    "timeOfDay": "Evening",
+    "groups": [
+      {
+        "id": 3,
+        "skillLevel": "Novice",
+        "attendees": []
+      },
+      {
+        "id": 4,
+        "skillLevel": "CB500",
+        "attendees": []
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "title": "MSV Donington International",
+    "venue": "Donington International",
+    "organiser": "MSV",
+    "date": "2026-08-01",
+    "timeOfDay": "Evening",
+    "groups": [
+      {
+        "id": 5,
+        "skillLevel": "Novice",
+        "attendees": [
+          {
+            "id": 4,
+            "name": "Rick"
+          },
+          {
+            "id": 2,
+            "name": "Afif"
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "skillLevel": "Intermediate",
+        "attendees": []
+      },
+      {
+        "id": 7,
+        "skillLevel": "Advanced",
+        "attendees": []
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "title": "MSV Knockhill",
+    "venue": "Knockhill",
+    "organiser": "MSV",
+    "date": "2026-08-21",
+    "timeOfDay": "Evening",
+    "groups": [
+      {
+        "id": 8,
+        "skillLevel": "Novice",
+        "attendees": [
+          {
+            "id": 2,
+            "name": "Afif"
+          }
+        ]
+      },
+      {
+        "id": 9,
+        "skillLevel": "Intermediate",
+        "attendees": [
+          {
+            "id": 4,
+            "name": "Rick"
+          }
+        ]
+      },
+      {
+        "id": 10,
+        "skillLevel": "Advanced",
+        "attendees": []
+      },
+      {
+        "id": 11,
+        "skillLevel": "CB500",
+        "attendees": [
+          {
+            "id": 6,
+            "name": "Karl"
+          },
+          {
+            "id": 7,
+            "name": "Will"
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -3,8 +3,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { CssBaseline, ThemeProvider, createTheme, responsiveFontSizes, Container, Typography, Box, CircularProgress, Alert, Button } from '@mui/material';
 import EventList from './components/EventList';
 import CreateEventDialog from './components/CreateEventDialog';
-import { fetchEvents, addAttendeeToGroup, removeAttendeeFromGroup, createEvent } from './api/api';
-import type { TrackdayEvent, SkillLevel, PendingAddAttendee } from './types';
+import { addAttendeeToGroup, removeAttendeeFromGroup, createEvent } from './api/api';
+import type { TrackdayEvent, SkillLevel } from './types';
 import { useAuth } from 'react-oidc-context';
 
 const rawTheme = createTheme({
@@ -145,8 +145,8 @@ const App: React.FC = () => {
   const [events, setEvents] = useState<TrackdayEvent[]>([]);
   const [latestFirst, setLatestFirst] = useState(true);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loading] = useState(true);
+  const [error] = useState<string | null>(null);
 
   useEffect(() => {
     const completePendingAdd = async () => {

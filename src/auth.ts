@@ -4,15 +4,23 @@ import { CognitoJwtVerifier } from 'aws-jwt-verify';
 const userPoolId = process.env.COGNITO_USER_POOL_ID;
 const clientId = process.env.COGNITO_CLIENT_ID;
 
-if (!userPoolId || !clientId) {
-  throw new Error('Missing COGNITO_USER_POOL_ID or COGNITO_CLIENT_ID');
-}
+let verifier: Awaited<ReturnType<typeof CognitoJwtVerifier.create>> | null = null;
 
-const verifier = CognitoJwtVerifier.create({
-  userPoolId,
-  tokenUse: 'access',
-  clientId,
-});
+function getVerifier() {
+  if (!userPoolId || !clientId) {
+    throw new Error('Missing COGNITO_USER_POOL_ID or COGNITO_CLIENT_ID');
+  }
+
+  if (!verifier) {
+    verifier = CognitoJwtVerifier.create({
+      userPoolId,
+      tokenUse: 'access',
+      clientId,
+    });
+  }
+
+  return verifier;
+}
 
 export interface AuthenticatedRequest extends Request {
   user?: {
@@ -25,6 +33,13 @@ export async function requireAuth(
   res: Response,
   next: NextFunction,
 ) {
+  if (!userPoolId || !clientId) {
+    res.status(500).json({
+      error: 'Authentication is not configured on this server. Set COGNITO_USER_POOL_ID and COGNITO_CLIENT_ID',
+    });
+    return;
+  }
+
   const authHeader = req.headers.authorization;
 
   if (!authHeader?.startsWith('Bearer ')) {
@@ -34,12 +49,10 @@ export async function requireAuth(
 
   try {
     const token = authHeader.slice('Bearer '.length);
-    const payload = await verifier.verify(token);
-
-    const claims = payload as Record<string, unknown>;
+    const payload = await getVerifier().verify(token);
 
     req.user = {
-      sub: payload.sub,
+      sub: payload.sub ?? '',
     };
 
     next();
