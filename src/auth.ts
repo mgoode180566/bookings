@@ -4,7 +4,8 @@ import { CognitoJwtVerifier } from 'aws-jwt-verify';
 const userPoolId = process.env.COGNITO_USER_POOL_ID;
 const clientId = process.env.COGNITO_CLIENT_ID;
 
-let verifier: Awaited<ReturnType<typeof CognitoJwtVerifier.create>> | null = null;
+type CognitoVerifier = Awaited<ReturnType<typeof CognitoJwtVerifier.create>>;
+let verifier: CognitoVerifier | null = null;
 
 function getVerifier() {
   if (!userPoolId || !clientId) {
@@ -23,10 +24,12 @@ function getVerifier() {
 }
 
 export interface AuthenticatedRequest extends Request {
-  user?: User;
+  user?: {
+    sub: string;
+  };
 }
 
-export function requireAuth(
+export async function requireAuth(
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction,
@@ -40,8 +43,8 @@ export function requireAuth(
 
   const authHeader = req.headers.authorization;
 
-  if (!token) {
-    res.status(401).json({ error: 'Missing authentication token' });
+  if (!authHeader?.startsWith('Bearer ')) {
+    res.status(401).json({ error: 'Missing access token' });
     return;
   }
 
@@ -54,7 +57,7 @@ export function requireAuth(
     };
 
     next();
-  } catch (err) {
-    res.status(401).json({ error: 'Invalid or expired token' });
+  } catch {
+    res.status(401).json({ error: 'Invalid or expired access token' });
   }
 }
