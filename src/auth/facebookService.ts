@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const facebookRedirectUri =
-  process.env.FACEBOOK_REDIRECT_URI || 'http://localhost:3001/auth/facebook/callback';
+  process.env.FACEBOOK_REDIRECT_URI;
 
 export async function exchangeCodeForToken(code: string) {
   const res = await axios.get('https://graph.facebook.com/oauth/access_token', {
