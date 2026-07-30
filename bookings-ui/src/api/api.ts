@@ -10,11 +10,9 @@ export interface CreateEventInput {
 
 let csrfToken: string | null = null;
 
-// In production set VITE_API_URL to your deployed backend URL
-const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3001/api';
-const ROOT_URL =
-  (import.meta.env.VITE_API_ROOT_URL as string | undefined) ??
-  'http://localhost:3001';
+// In development Vite proxies /api and /auth to the backend. Set VITE_API_ROOT_URL when the backend is hosted separately.
+const ROOT_URL = (import.meta.env.VITE_API_ROOT_URL as string | undefined) ?? '';
+const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? `${ROOT_URL}/api`;
 
 const NETWORK_ERROR_MESSAGE =
   'Cannot reach backend. Check API URL, CORS, and backend health.';
@@ -119,7 +117,7 @@ export interface AuthUser {
 }
 
 export function loginWithFacebook() {
-  window.location.href = `${ROOT_URL}/auth/facebook`;
+  window.location.href = `${ROOT_URL}/auth/cognito/login`;
 }
 
 export async function fetchCurrentUser(): Promise<AuthUser | null> {

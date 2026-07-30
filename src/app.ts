@@ -5,6 +5,7 @@ import { readEvents, readParticipants, writeEvents } from './storage';
 import { AuthenticatedRequest, requireAuth, requireCsrf } from './auth/authMiddleware';
 import cookieParser from 'cookie-parser';
 import authRoutes from './auth/authRoutes';
+import { getAllowedOrigins } from './config';
 
 const ALLOWED_SKILL_LEVELS: SkillLevel[] = ['Novice', 'Intermediate', 'Advanced', 'CB500'];
 const EVENT_RETENTION_DAYS = 7;
@@ -54,7 +55,14 @@ const app = express();
 app.set('trust proxy', 1);
 
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+  origin: (origin, callback) => {
+    if (!origin || getAllowedOrigins().includes(origin)) {
+      callback(null, true);
+      return;
+    }
+
+    callback(new Error('Origin not allowed by CORS'), false);
+  },
   credentials: true,
 }));
 
