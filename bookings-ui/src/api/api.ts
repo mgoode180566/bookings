@@ -10,7 +10,6 @@ export interface CreateEventInput {
 
 let csrfToken: string | null = null;
 
-// In development Vite proxies /api and /auth to the backend. Set VITE_API_ROOT_URL when the backend is hosted separately.
 const ROOT_URL = (import.meta.env.VITE_API_ROOT_URL as string | undefined) ?? '';
 const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? `${ROOT_URL}/api`;
 

@@ -1,9 +1,9 @@
 import 'dotenv/config';
 
-const DEFAULT_DEV_FRONTEND_URL = 'http://localhost:5173';
-const DEFAULT_DEV_BACKEND_URL = 'http://localhost:3001';
-const DEFAULT_DEV_HOST = '0.0.0.0';
-const DEFAULT_DEV_PORT = 3001;
+const DEFAULT_FRONTEND_URL = '';
+const DEFAULT_BACKEND_URL = '';
+const DEFAULT_HOST = 'http://bookings-prod.eba-dzjjz2kb.us-east-1.elasticbeanstalk.com/';
+//const DEFAULT_PORT = 8080;
 
 function readEnv(name: string, fallback = ''): string {
   return process.env[name] || fallback;
@@ -21,20 +21,20 @@ export function isProductionEnvironment(): boolean {
 }
 
 export function getHost(): string {
-  return readEnv('HOST', DEFAULT_DEV_HOST);
+  return readEnv('HOST', DEFAULT_HOST);
 }
 
-export function getPort(defaultPort = DEFAULT_DEV_PORT): number {
-  const parsed = Number(readEnv('PORT', String(defaultPort)));
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : defaultPort;
-}
+// export function getPort(defaultPort = DEFAULT_PORT): number {
+//   const parsed = Number(readEnv('PORT', String(defaultPort)));
+//   return Number.isFinite(parsed) && parsed > 0 ? parsed : defaultPort;
+// }
 
 export function getFrontendUrl(): string {
-  return readEnv('FRONTEND_URL', DEFAULT_DEV_FRONTEND_URL);
+  return readEnv('FRONTEND_URL', DEFAULT_FRONTEND_URL);
 }
 
 export function getBackendUrl(): string {
-  return readEnv('BACKEND_URL', readEnv('APP_URL', readEnv('API_URL', DEFAULT_DEV_BACKEND_URL)));
+  return readEnv('BACKEND_URL', readEnv('APP_URL', readEnv('API_URL', DEFAULT_BACKEND_URL)));
 }
 
 export function getCognitoRedirectUri(): string {
@@ -46,10 +46,6 @@ export function getAllowedOrigins(): string[] {
   const defaults = [
     getFrontendUrl(),
     getBackendUrl(),
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-    'http://localhost:3000',
-    'http://127.0.0.1:3000',
   ];
 
   return Array.from(new Set([...configuredOrigins, ...defaults].filter(Boolean)));
