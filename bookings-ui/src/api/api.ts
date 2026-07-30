@@ -14,7 +14,7 @@ const ROOT_URL = (import.meta.env.VITE_API_ROOT_URL as string | undefined) ?? ''
 const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? `${ROOT_URL}/api`;
 
 const NETWORK_ERROR_MESSAGE =
-  'Cannot reach backend. Check API URL, CORS, and backend health.';
+  `Cannot reach backend. Check API URL, CORS, and backend health. ${BASE_URL}`;
 
 const parseErrorMessage = async (res: Response, fallback: string) => {
   const err = await res.json().catch(() => ({ error: res.statusText }));
