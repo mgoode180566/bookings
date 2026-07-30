@@ -1,14 +1,13 @@
-import express, { type CookieOptions } from 'express';
+import express, { type CookieOptions, type Request } from 'express';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import axios from 'axios';
-import { getCognitoRedirectUri, getCookieOptions, getFrontendUrl } from '../config';
+import { getCookieOptions, getFrontendUrl } from '../config';
 
 const router = express.Router();
 
 const cognitoDomain = process.env.COGNITO_DOMAIN ||
   `${process.env.COGNITO_USER_POOL_ID?.replace(/_/g, '') || 'us-east-1UxVTZvAJj'}.auth.${process.env.COGNITO_REGION || 'us-east-1'}.amazoncognito.com`;
-const cognitoRedirectUri = getCognitoRedirectUri();
 const frontendUrl = getFrontendUrl();
 const cognitoOauthScopes = process.env.COGNITO_OAUTH_SCOPES || 'openid profile';
 const authCookieOptions: CookieOptions = {
@@ -17,6 +16,23 @@ const authCookieOptions: CookieOptions = {
 };
 
 const oauthStateCookieName = 'oauth_state';
+
+function getRequestBaseUrl(req: Request) {
+  const forwardedProto = req.headers['x-forwarded-proto'];
+  const protocol = Array.isArray(forwardedProto)
+    ? forwardedProto[0]
+    : forwardedProto || req.protocol;
+  const host = req.get('host') || 'localhost:3001';
+  return `${protocol}://${host}`;
+}
+
+function getCognitoRedirectUri(req: Request) {
+  if (process.env.COGNITO_REDIRECT_URI) {
+    return process.env.COGNITO_REDIRECT_URI;
+  }
+
+  return `${getRequestBaseUrl(req)}/auth/cognito/callback`;
+}
 
 function getCognitoBaseUrl() {
   return cognitoDomain.startsWith('http')
@@ -40,12 +56,13 @@ interface AuthUserResponse {
   csrfToken: string;
 }
 
-router.get('/cognito/login', (_req, res) => {
+router.get('/cognito/login', (req, res) => {
   const url = new URL(getCognitoAuthorizeUrl());
   const state = crypto.randomBytes(32).toString('hex');
+  const redirectUri = getCognitoRedirectUri(req);
 
   url.searchParams.set('client_id', process.env.COGNITO_CLIENT_ID || '44030ivk5s3n5i4c6u1a7du0tv');
-  url.searchParams.set('redirect_uri', cognitoRedirectUri);
+  url.searchParams.set('redirect_uri', redirectUri);
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('scope', cognitoOauthScopes);
   url.searchParams.set('state', state);
@@ -67,6 +84,7 @@ router.get('/cognito/callback', async (req, res) => {
   const code = req.query.code as string | undefined;
   const state = req.query.state as string | undefined;
   const expectedState = req.cookies[oauthStateCookieName] as string | undefined;
+  const redirectUri = getCognitoRedirectUri(req);
 
   if (!code) {
     return res.status(400).send('Missing Cognito code');
@@ -82,7 +100,7 @@ router.get('/cognito/callback', async (req, res) => {
       grant_type: 'authorization_code',
       client_id: process.env.COGNITO_CLIENT_ID!,
       code,
-      redirect_uri: cognitoRedirectUri,
+      redirect_uri: redirectUri,
     });
 
     const tokenResponse = await axios.post(getCognitoTokenUrl(), tokenParams, {
