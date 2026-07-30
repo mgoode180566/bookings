@@ -1,21 +1,36 @@
 import express, { type CookieOptions } from 'express';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
-import { exchangeCodeForToken, getFacebookUser } from './facebookService';
+import axios from 'axios';
+import { getCognitoRedirectUri, getCookieOptions, getFrontendUrl } from '../config';
 
 const router = express.Router();
 
-const isProduction = process.env.NODE_ENV === 'production';
-const facebookRedirectUri =
-  process.env.FACEBOOK_REDIRECT_URI || 'http://localhost:3001/auth/facebook/callback';
-const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+const cognitoDomain = process.env.COGNITO_DOMAIN ||
+  `${process.env.COGNITO_USER_POOL_ID?.replace(/_/g, '') || 'us-east-1UxVTZvAJj'}.auth.${process.env.COGNITO_REGION || 'us-east-1'}.amazoncognito.com`;
+const cognitoRedirectUri = getCognitoRedirectUri();
+const frontendUrl = getFrontendUrl();
+const cognitoOauthScopes = process.env.COGNITO_OAUTH_SCOPES || 'openid profile';
 const authCookieOptions: CookieOptions = {
+  ...getCookieOptions(),
   httpOnly: true,
-  secure: isProduction,
-  sameSite: isProduction ? 'none' : 'lax',
 };
 
 const oauthStateCookieName = 'oauth_state';
+
+function getCognitoBaseUrl() {
+  return cognitoDomain.startsWith('http')
+    ? cognitoDomain.replace(/\/$/, '')
+    : `https://${cognitoDomain.replace(/\/$/, '')}`;
+}
+
+function getCognitoTokenUrl() {
+  return `${getCognitoBaseUrl()}/oauth2/token`;
+}
+
+function getCognitoAuthorizeUrl() {
+  return `${getCognitoBaseUrl()}/oauth2/authorize`;
+}
 
 interface AuthUserResponse {
   id: string;
@@ -25,15 +40,16 @@ interface AuthUserResponse {
   csrfToken: string;
 }
 
-router.get('/facebook', (_req, res) => {
-  const url = new URL('https://www.facebook.com/dialog/oauth');
+router.get('/cognito/login', (_req, res) => {
+  const url = new URL(getCognitoAuthorizeUrl());
   const state = crypto.randomBytes(32).toString('hex');
 
-  url.searchParams.set('client_id', process.env.FACEBOOK_APP_ID!);
-  url.searchParams.set('redirect_uri', facebookRedirectUri);
+  url.searchParams.set('client_id', process.env.COGNITO_CLIENT_ID || '44030ivk5s3n5i4c6u1a7du0tv');
+  url.searchParams.set('redirect_uri', cognitoRedirectUri);
   url.searchParams.set('response_type', 'code');
-  url.searchParams.set('scope', 'public_profile');
+  url.searchParams.set('scope', cognitoOauthScopes);
   url.searchParams.set('state', state);
+  url.searchParams.set('identity_provider', 'Facebook');
 
   res.cookie(oauthStateCookieName, state, {
     ...authCookieOptions,
@@ -43,31 +59,64 @@ router.get('/facebook', (_req, res) => {
   res.redirect(url.toString());
 });
 
-router.get('/facebook/callback', async (req, res) => {
+router.get('/facebook', (_req, res) => {
+  res.redirect('/auth/cognito/login');
+});
+
+router.get('/cognito/callback', async (req, res) => {
   const code = req.query.code as string | undefined;
   const state = req.query.state as string | undefined;
   const expectedState = req.cookies[oauthStateCookieName] as string | undefined;
 
   if (!code) {
-    return res.status(400).send('Missing Facebook code');
+    return res.status(400).send('Missing Cognito code');
   }
 
   if (!state || !expectedState || state !== expectedState) {
     res.clearCookie(oauthStateCookieName, authCookieOptions);
-    return res.status(400).send('Invalid Facebook state');
+    return res.status(400).send('Invalid Cognito state');
   }
 
   try {
-    const facebookToken = await exchangeCodeForToken(code);
-    const facebookUser = await getFacebookUser(facebookToken);
-    const csrfToken = crypto.randomBytes(32).toString('hex');
+    const tokenParams = new URLSearchParams({
+      grant_type: 'authorization_code',
+      client_id: process.env.COGNITO_CLIENT_ID!,
+      code,
+      redirect_uri: cognitoRedirectUri,
+    });
 
+    const tokenResponse = await axios.post(getCognitoTokenUrl(), tokenParams, {
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        ...(process.env.COGNITO_CLIENT_SECRET
+          ? {
+              Authorization: `Basic ${Buffer.from(`${'44030ivk5s3n5i4c6u1a7du0tv'}:${process.env.COGNITO_CLIENT_SECRET}`).toString('base64')}`,
+            }
+          : {}),
+      },
+    });
+
+    const idToken = tokenResponse.data.id_token as string | undefined;
+
+    if (!idToken) {
+      throw new Error('No id_token returned from Cognito');
+    }
+
+    const decodedToken = jwt.decode(idToken) as {
+      sub?: string;
+      email?: string;
+      name?: string;
+      picture?: string;
+    } | null;
+
+    const csrfToken = crypto.randomBytes(32).toString('hex');
     const token = jwt.sign(
       {
-        id: facebookUser.id,
-        name: facebookUser.name,
-        email: facebookUser.email,
-        picture: facebookUser.picture?.data?.url,
+        id: decodedToken?.sub ?? 'unknown',
+        sub: decodedToken?.sub ?? 'unknown',
+        name: decodedToken?.name || decodedToken?.email || 'Signed in user',
+        email: decodedToken?.email,
+        picture: decodedToken?.picture,
         csrfToken,
       },
       process.env.JWT_SECRET!,
@@ -84,8 +133,12 @@ router.get('/facebook/callback', async (req, res) => {
     res.redirect(frontendUrl);
   } catch (err) {
     console.error(err);
-    res.status(500).send('Facebook login failed');
+    res.status(500).send('Cognito login failed');
   }
+});
+
+router.get('/facebook/callback', (_req, res) => {
+  res.redirect('/auth/cognito/callback');
 });
 
 router.get('/me', (req, res) => {
