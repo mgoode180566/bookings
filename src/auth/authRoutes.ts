@@ -22,7 +22,7 @@ function getRequestBaseUrl(req: Request) {
   const protocol = Array.isArray(forwardedProto)
     ? forwardedProto[0]
     : forwardedProto || req.protocol;
-  const host = req.get('host') || 'localhost:3001';
+  const host = req.get('host');
   return `${protocol}://${host}`;
 }
 
