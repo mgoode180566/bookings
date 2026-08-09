@@ -23,11 +23,6 @@ export function getHost(): string {
   return readEnv('HOST', DEFAULT_HOST);
 }
 
-// export function getPort(defaultPort = DEFAULT_PORT): number {
-//   const parsed = Number(readEnv('PORT', String(defaultPort)));
-//   return Number.isFinite(parsed) && parsed > 0 ? parsed : defaultPort;
-// }
-
 export function getFrontendUrl(): string {
   return readEnv('FRONTEND_URL', DEFAULT_FRONTEND_URL);
 }

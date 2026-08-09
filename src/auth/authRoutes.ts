@@ -15,6 +15,29 @@ const authCookieOptions: CookieOptions = {
   httpOnly: true,
 };
 
+function getProfilePicture(picture?: string): string | undefined {
+  if (!picture) return undefined;
+
+  if (picture.startsWith('http://') || picture.startsWith('https://')) {
+    return picture;
+  }
+
+  try {
+    const parsed = JSON.parse(picture);
+
+    if (
+      parsed?.data?.url &&
+      typeof parsed.data.url === 'string'
+    ) {
+      return parsed.data.url;
+    }
+  } catch {
+    // Ignore malformed picture data
+  }
+
+  return undefined;
+}
+
 const oauthStateCookieName = 'oauth_state';
 
 function getRequestBaseUrl(req: Request) {
@@ -134,7 +157,7 @@ router.get('/cognito/callback', async (req, res) => {
         sub: decodedToken?.sub ?? 'unknown',
         name: decodedToken?.name || decodedToken?.email || 'Signed in user',
         email: decodedToken?.email,
-        picture: decodedToken?.picture,
+        picture: getProfilePicture(decodedToken?.picture),
         csrfToken,
       },
       process.env.JWT_SECRET!,
