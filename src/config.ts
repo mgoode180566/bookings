@@ -2,8 +2,7 @@ import 'dotenv/config';
 
 const DEFAULT_FRONTEND_URL = '';
 const DEFAULT_BACKEND_URL = '';
-const DEFAULT_HOST = 'http://bookings-prod.eba-dzjjz2kb.us-east-1.elasticbeanstalk.com/';
-//const DEFAULT_PORT = 8080;
+const DEFAULT_HOST = '';
 
 function readEnv(name: string, fallback = ''): string {
   return process.env[name] || fallback;

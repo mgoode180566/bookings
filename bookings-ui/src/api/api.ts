@@ -10,8 +10,12 @@ export interface CreateEventInput {
 
 let csrfToken: string | null = null;
 
-const ROOT_URL = (import.meta.env.VITE_API_ROOT_URL as string | undefined) ?? '';
-const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? `${ROOT_URL}/api`;
+const BASE_URL = import.meta.env.VITE_API_URL as string;
+const ROOT_URL = import.meta.env.VITE_API_ROOT_URL as string;
+
+if (!BASE_URL || !ROOT_URL) {
+  throw new Error('VITE_API_URL and VITE_API_ROOT_URL must be configured');
+}
 
 const NETWORK_ERROR_MESSAGE =
   `Cannot reach backend. Check API URL, CORS, and backend health. ${BASE_URL}`;
