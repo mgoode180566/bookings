@@ -9,7 +9,7 @@ const router = express.Router();
 const cognitoDomain = process.env.COGNITO_DOMAIN ||
   `${process.env.COGNITO_USER_POOL_ID?.replace(/_/g, '') || 'us-east-1UxVTZvAJj'}.auth.${process.env.COGNITO_REGION || 'us-east-1'}.amazoncognito.com`;
 const frontendUrl = getFrontendUrl();
-const cognitoOauthScopes = process.env.COGNITO_OAUTH_SCOPES || 'openid profile';
+const cognitoOauthScopes = process.env.COGNITO_OAUTH_SCOPES || 'openid email profile';
 const authCookieOptions: CookieOptions = {
   ...getCookieOptions(),
   httpOnly: true,
@@ -89,7 +89,7 @@ router.get('/cognito/login', (req, res) => {
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('scope', cognitoOauthScopes);
   url.searchParams.set('state', state);
-  url.searchParams.set('identity_provider', 'Facebook');
+  url.searchParams.set('identity_provider', 'Google');
 
   res.cookie(oauthStateCookieName, state, {
     ...authCookieOptions,
@@ -131,7 +131,7 @@ router.get('/cognito/callback', async (req, res) => {
         'Content-Type': 'application/x-www-form-urlencoded',
         ...(process.env.COGNITO_CLIENT_SECRET
           ? {
-              Authorization: `Basic ${Buffer.from(`${'44030ivk5s3n5i4c6u1a7du0tv'}:${process.env.COGNITO_CLIENT_SECRET}`).toString('base64')}`,
+              Authorization: `Basic ${Buffer.from(`${process.env.COGNITO_CLIENT_ID}:${process.env.COGNITO_CLIENT_SECRET}`).toString('base64')}`,
             }
           : {}),
       },
