@@ -7,7 +7,7 @@ import { fetchEvents, addAttendeeToGroup, removeAttendeeFromGroup, createEvent }
 import type { TrackdayEvent, SkillLevel } from './types';
 import {
   fetchCurrentUser,
-  loginWithFacebook,
+  loginWithGoogle,
   logout,
   type AuthUser,
 } from './api/api';
@@ -206,7 +206,7 @@ const App: React.FC = () => {
           'pendingAddAttendee',
           JSON.stringify({ eventId, skillLevel }),
         );
-        loginWithFacebook();
+        loginWithGoogle();
         return;
       }
 
@@ -351,10 +351,10 @@ const App: React.FC = () => {
                 ) : (
                   <Button
                     variant="outlined"
-                    onClick={loginWithFacebook}
+                    onClick={loginWithGoogle}
                     disabled={isCheckingAuth}
                   >
-                    {isCheckingAuth ? 'Checking...' : 'Sign in'}
+                    {isCheckingAuth ? 'Checking...' : 'Sign in with Google'}
                   </Button>
                 )}
               </Box>

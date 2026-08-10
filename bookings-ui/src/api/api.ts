@@ -119,7 +119,7 @@ export interface AuthUser {
   csrfToken: string;
 }
 
-export function loginWithFacebook() {
+export function loginWithGoogle() {
   window.location.href = `${ROOT_URL}/auth/cognito/login`;
 }
 
